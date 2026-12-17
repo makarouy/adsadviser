@@ -161,6 +161,7 @@ def perf(h):
         elif '/assets/logo-full.png' in t:
             w, hh = LF; t = t.replace('/assets/logo-full.png', '/assets/logo-full-440.webp')
         else: return t
+        if 'style="' in t and 'height:' not in t: t = t.replace('style="', 'style="height:auto;', 1)
         return t.replace('<img ', '<img width="%d" height="%d" ' % (w, hh), 1)
     h = re.sub(r'<img\b[^>]*>', img, h)
     h = h.replace('/assets/grain.png', '/assets/grain.webp')
