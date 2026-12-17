@@ -1,0 +1,131 @@
+import os, re, json, shutil, subprocess
+ROOT = '/home/claude/adsadviser'
+SITE = ROOT + '/site'
+shutil.rmtree(SITE, ignore_errors=True)
+os.makedirs(SITE + '/assets', exist_ok=True)
+
+# ---- runtime (morphdom + dc-lite)
+morph = open('/tmp/npmw/node_modules/morphdom/dist/morphdom-umd.min.js').read()
+lite = open(ROOT + '/build/dc-lite.src.js').read()
+open(SITE + '/assets/dc-lite.js', 'w').write('/*! morphdom v2.7.8 | MIT License | github.com/patrick-steele-idem/morphdom */\n' + morph + '\n' + lite)
+
+# ---- assets
+shutil.copy(ROOT + '/assets/logo-mark.png', SITE + '/assets/logo-mark.png')
+shutil.copy(ROOT + '/assets/logo-full.png', SITE + '/assets/logo-full.png')
+shutil.copy(ROOT + '/assets/grain.png', SITE + '/assets/grain.png')
+for f in ['favicon.ico', 'favicon-16.png', 'favicon-32.png', 'favicon-192.png', 'favicon-512.png', 'apple-touch-icon.png', 'og-image.jpg', 'robots.txt', 'sitemap.xml', 'site.webmanifest']:
+    shutil.copy(ROOT + '/seo/' + f, SITE + '/' + f)
+BLOBS = {'/_blob/ad8a308552fde84e90245dbebd634c7b': '/assets/logo-mark.png',
+         '/_blob/e13de374071622b6c7edadb4ab60dc0d': '/assets/logo-full.png',
+         '/_blob/c9f98f9a326c00fc1092cf93f2219611': '/assets/grain.png'}
+LINKS = {'Main.dc.html': '/', 'Services.dc.html': '/services', 'About.dc.html': '/about', 'Contact.dc.html': '/contact',
+         'Privacy.dc.html': '/privacy', 'Terms.dc.html': '/terms', 'Refund.dc.html': '/refund', 'HelpCenter.dc.html': '/help-center', 'Plans.dc.html': '/monthly-plans',
+         'NotFound.dc.html': '/404'}
+
+# ---- SEO head sections
+seo = open(ROOT + '/seo/head-tags-all-pages.html').read()
+SEC = {}
+parts = re.split(r'<!-- ===== (\S+) ===== -->', seo)
+for i in range(1, len(parts), 2):
+    SEC[parts[i]] = parts[i + 1].strip()
+
+PAGES = [('Main.dc.html', '/', 'index.html'), ('Services.dc.html', '/services', 'services.html'), ('About.dc.html', '/about', 'about.html'),
+         ('Contact.dc.html', '/contact', 'contact.html'), ('Privacy.dc.html', '/privacy', 'privacy.html'), ('Terms.dc.html', '/terms', 'terms.html'),
+         ('Refund.dc.html', '/refund', 'refund.html'), ('HelpCenter.dc.html', '/help-center', 'help-center.html'), ('Plans.dc.html', '/monthly-plans', 'monthly-plans.html'), ('NotFound.dc.html', None, '404.html')]
+
+def fix(s):
+    for k, v in BLOBS.items(): s = s.replace(k, v)
+    def lk(m):
+        f, anchor = m.group(1), m.group(2) or ''
+        base = LINKS[f]
+        if anchor and base == '/': return 'href="/' + anchor + '"'
+        return 'href="' + base + anchor + '"'
+    s = re.sub(r'href="([A-Za-z]+\.dc\.html)(#[^"]*)?"', lk, s)
+    return s
+
+for src, path, out in PAGES:
+    m = open(ROOT + '/project/' + src).read()
+    a, b = m.find('<x-dc>') + 6, m.find('</x-dc>')
+    xdc = m[a:b]
+    h1, h2 = xdc.find('<helmet>'), xdc.find('</helmet>')
+    helmet = xdc[h1 + 8:h2] if h1 > -1 else ''
+    tpl = (xdc[:h1] + xdc[h2 + 9:]) if h1 > -1 else xdc
+    sm = re.search(r'<script type="text/x-dc"[^>]*data-props=\'([^\']*)\'[^>]*>(.*?)</script>', m, re.S)
+    props_def, code = json.loads(sm.group(1)), sm.group(2)
+    defaults = {k: v.get('default') for k, v in props_def.items() if not k.startswith('$') and isinstance(v, dict)}
+    title = re.search(r'<title>(.*?)</title>', m, re.S).group(1)
+    if path and path in SEC:
+        head = SEC[path]
+        en = re.search(r'<!-- <title>(.*?)</title> -->', head)
+        en_d = re.search(r'<!-- <meta name="description" content="(.*?)"> -->', head)
+    else:
+        head = '<meta charset="utf-8">\n<meta name="viewport" content="width=device-width, initial-scale=1">\n<title>' + title + '</title>\n<meta name="robots" content="noindex">'
+        en = en_d = None
+    langjs = '<script>(function(){try{var q=new URLSearchParams(location.search).get("lang");if(q==="en"){document.documentElement.lang="en";' + \
+        ('document.title=' + json.dumps(en.group(1)) + ';' if en else '') + \
+        ('var d=document.querySelector(\'meta[name="description"]\');if(d)d.setAttribute("content",' + json.dumps(en_d.group(1)) + ');' if en_d else '') + \
+        '}window.__DC_LANG=(q==="en"||q==="km")?q:"auto";var th=new URLSearchParams(location.search).get("theme");window.__DC_THEME=(th==="light"||th==="dark")?th:"";}catch(e){window.__DC_LANG="auto";}})();</script>'
+    icons = '<link rel="icon" href="/favicon.ico" sizes="any"><link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png"><link rel="apple-touch-icon" href="/apple-touch-icon.png"><link rel="manifest" href="/site.webmanifest">'
+    if 'rel="icon"' in head: icons = ''
+    props = dict(defaults)
+    html = ('<!doctype html>\n<html lang="km">\n<head>\n' + head + '\n' + icons + '\n' + langjs + '\n' + fix(helmet).strip() +
+            '\n<style>#dc-root{min-height:100vh}</style>\n</head>\n<body>\n<div id="dc-root"></div>\n<template id="dc-tpl">' + fix(tpl) + '</template>\n'
+            '<script src="/assets/dc-lite.js"></script>\n<script>\n' + code.strip() + '\n;(function(){var p=' + json.dumps(props) +
+            ';if(window.__DC_LANG&&window.__DC_LANG!=="auto"&&("startLanguage" in p))p.startLanguage=window.__DC_LANG;if(window.__DC_THEME&&("startTheme" in p))p.startTheme=window.__DC_THEME;DCLite.start(Component,p);})();\n</script>\n</body>\n</html>\n')
+    open(SITE + '/' + out, 'w').write(html)
+    print('built', out, len(html))
+
+# ---- help center article pages (static)
+subprocess.run(['python3', ROOT + '/gen/hc_export.py'], check=True)
+os.makedirs(SITE + '/help-center', exist_ok=True)
+for d in os.listdir(ROOT + '/export/help-center'):
+    p = ROOT + '/export/help-center/' + d
+    if os.path.isdir(p): shutil.copy(p + '/index.html', SITE + '/help-center/' + d + '.html')
+
+# ---- .htaccess for cPanel (Apache)
+open(SITE + '/.htaccess', 'w').write('''# Ads Adviser — Apache / cPanel config
+Options -Indexes
+DirectoryIndex index.html
+DirectorySlash Off
+ErrorDocument 404 /404.html
+
+<IfModule mod_rewrite.c>
+RewriteEngine On
+# Force HTTPS
+RewriteCond %{HTTPS} !=on
+RewriteRule ^ https://%{HTTP_HOST}%{REQUEST_URI} [L,R=301]
+# Force non-www
+RewriteCond %{HTTP_HOST} ^www\\.(.+)$ [NC]
+RewriteRule ^ https://%1%{REQUEST_URI} [L,R=301]
+# Remove trailing slash (except root)
+RewriteCond %{REQUEST_URI} !^/$
+RewriteRule ^(.+)/$ /$1 [L,R=301]
+# Clean URLs: /services -> services.html, /help-center/slug -> help-center/slug.html
+RewriteCond %{REQUEST_FILENAME}.html -f
+RewriteRule ^(.+)$ $1.html [L]
+# Old .html URLs -> clean
+RewriteCond %{THE_REQUEST} \\s/([^.\\s?]+)\\.html[\\s?]
+RewriteRule ^ /%1 [L,R=301]
+</IfModule>
+
+<IfModule mod_deflate.c>
+AddOutputFilterByType DEFLATE text/html text/css application/javascript application/json image/svg+xml text/xml application/xml
+</IfModule>
+
+<IfModule mod_expires.c>
+ExpiresActive On
+ExpiresByType image/png "access plus 1 month"
+ExpiresByType image/jpeg "access plus 1 month"
+ExpiresByType image/x-icon "access plus 1 month"
+ExpiresByType application/javascript "access plus 1 week"
+ExpiresByType text/html "access plus 0 seconds"
+</IfModule>
+
+<IfModule mod_headers.c>
+Header set X-Content-Type-Options "nosniff"
+Header set Referrer-Policy "strict-origin-when-cross-origin"
+Header set X-Frame-Options "SAMEORIGIN"
+</IfModule>
+''')
+shutil.copy(ROOT + '/build/README-cPanel.txt', SITE + '/README-cPanel.txt')
+print('done')

@@ -1,0 +1,8 @@
+# large / generated working files
+video/
+film_site/
+export/
+*.zip
+__pycache__/
+*.pyc
+.DS_Store
