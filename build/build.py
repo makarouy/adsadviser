@@ -130,4 +130,7 @@ Header set X-Frame-Options "SAMEORIGIN"
 </IfModule>
 ''')
 shutil.copy(ROOT + '/build/README-cPanel.txt', SITE + '/README-cPanel.txt')
+# verification files etc. that must sit at the site root
+for f in os.listdir(ROOT + '/static'):
+    shutil.copy(ROOT + '/static/' + f, SITE + '/' + f)
 print('done')
