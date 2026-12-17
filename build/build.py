@@ -116,10 +116,13 @@ AddOutputFilterByType DEFLATE text/html text/css application/javascript applicat
 
 <IfModule mod_expires.c>
 ExpiresActive On
-ExpiresByType image/png "access plus 1 month"
-ExpiresByType image/jpeg "access plus 1 month"
-ExpiresByType image/x-icon "access plus 1 month"
-ExpiresByType application/javascript "access plus 1 week"
+ExpiresByType image/png "access plus 1 year"
+ExpiresByType image/webp "access plus 1 year"
+ExpiresByType image/jpeg "access plus 1 year"
+ExpiresByType image/x-icon "access plus 1 year"
+ExpiresByType application/javascript "access plus 1 year"
+ExpiresByType text/javascript "access plus 1 year"
+ExpiresByType text/css "access plus 1 year"
 ExpiresByType text/html "access plus 0 seconds"
 </IfModule>
 
@@ -133,6 +136,65 @@ shutil.copy(ROOT + '/build/README-cPanel.txt', SITE + '/README-cPanel.txt')
 # verification files etc. that must sit at the site root
 for f in os.listdir(ROOT + '/static'):
     shutil.copy(ROOT + '/static/' + f, SITE + '/' + f)
+
+# ---- performance: webp images, intrinsic sizes, non-blocking fonts, versioned runtime, <main>, prerender
+from PIL import Image
+import hashlib, http.server, threading, functools
+def webp(src, out, w, q):
+    im = Image.open(ROOT + '/assets/' + src); h = round(im.height * w / im.width)
+    im.resize((w, h), Image.LANCZOS).save(SITE + '/assets/' + out, 'WEBP', quality=q, method=6)
+    return w, h
+MK_S = webp('logo-mark.png', 'logo-mark-240.webp', 240, 82)
+MK_L = webp('logo-mark.png', 'logo-mark-600.webp', 600, 50)
+LF = webp('logo-full.png', 'logo-full-440.webp', 440, 82)
+Image.open(ROOT + '/assets/grain.png').save(SITE + '/assets/grain.webp', 'WEBP', quality=70, method=6)
+dv = hashlib.md5(open(SITE + '/assets/dc-lite.js', 'rb').read()).hexdigest()[:8]
+FONT_RE = re.compile(r'<link href="(https://fonts\.googleapis\.com/css2[^"]*)" rel="stylesheet">')
+def perf(h):
+    def img(m):
+        t = m.group(0)
+        if 'width=' in t: return t
+        if '/assets/logo-mark.png' in t:
+            big = re.search(r'width:\s*1[0-9]{3}px', t)
+            w, hh = MK_L if big else MK_S
+            t = t.replace('/assets/logo-mark.png', '/assets/logo-mark-600.webp' if big else '/assets/logo-mark-240.webp')
+        elif '/assets/logo-full.png' in t:
+            w, hh = LF; t = t.replace('/assets/logo-full.png', '/assets/logo-full-440.webp')
+        else: return t
+        return t.replace('<img ', '<img width="%d" height="%d" ' % (w, hh), 1)
+    h = re.sub(r'<img\b[^>]*>', img, h)
+    h = h.replace('/assets/grain.png', '/assets/grain.webp')
+    h = FONT_RE.sub(lambda m: '<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>\n<link rel="preload" as="style" href="%s" onload="this.onload=null;this.rel=\'stylesheet\'">\n<noscript><link rel="stylesheet" href="%s"></noscript>' % (m.group(1), m.group(1)), h)
+    h = h.replace('<script src="/assets/dc-lite.js">', '<script src="/assets/dc-lite.js?v=' + dv + '">')
+    h = h.replace('<div id="dc-root"></div>', '<main id="dc-root"></main>')
+    if '/assets/logo-mark-600.webp' in h and 'rel="preload" as="image"' not in h:
+        h = h.replace('</head>', '<link rel="preload" as="image" href="/assets/logo-mark-600.webp" fetchpriority="high">\n</head>', 1)
+    return h
+for dp, dn, fn in os.walk(SITE):
+    for f in fn:
+        if f.endswith('.html'):
+            fp = os.path.join(dp, f); h = perf(open(fp, encoding='utf-8').read()); open(fp, 'w', encoding='utf-8').write(h)
+
+# prerender: tested and slower on this host (no gzip doubles the HTML), so it is off
+PRERENDER = False
+from playwright.sync_api import sync_playwright
+srv = http.server.ThreadingHTTPServer(('127.0.0.1', 8899), functools.partial(http.server.SimpleHTTPRequestHandler, directory=SITE))
+threading.Thread(target=srv.serve_forever, daemon=True).start()
+with sync_playwright() as pw:
+  if PRERENDER:
+    br = pw.chromium.launch()
+    ctx = br.new_context(locale='km-KH', timezone_id='Asia/Phnom_Penh', viewport={'width': 412, 'height': 900})
+    ctx.route(re.compile(r'^https?://(?!127\.0\.0\.1)'), lambda r: r.abort())
+    for src, path, out in PAGES:
+        pg = ctx.new_page(); pg.goto('http://127.0.0.1:8899/' + out); pg.wait_for_timeout(400)
+        inner = pg.evaluate("document.getElementById('dc-root').innerHTML")
+        pg.close()
+        fp = SITE + '/' + out; h = open(fp, encoding='utf-8').read()
+        assert h.count('<main id="dc-root"></main>') == 1
+        open(fp, 'w', encoding='utf-8').write(h.replace('<main id="dc-root"></main>', '<main id="dc-root">' + inner + '</main>'))
+        print('prerendered', out, len(inner))
+    br.close()
+srv.shutdown()
 
 # ---- Google Analytics (GA4) on every page
 GA_ID = 'G-T76NX7FMB7'

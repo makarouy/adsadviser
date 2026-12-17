@@ -82,8 +82,8 @@
         var r = new Renderer(), vals = inst.renderVals ? inst.renderVals() : {};
         var html = r.nodes(tpl.content.childNodes, vals);
         var next = document.createElement('div'); next.id = 'dc-root'; next.innerHTML = html;
-        if (first) { root.innerHTML = html; first = false; }
-        else morphdom(root, next, { childrenOnly: true, onBeforeElUpdated: function (f, t) { if (f.isEqualNode(t)) return false; keepLive(f, t); return true; } });
+        if (first && !root.firstElementChild) { root.innerHTML = html; first = false; }
+        else { first = false; morphdom(root, next, { childrenOnly: true, onBeforeElUpdated: function (f, t) { if (f.isEqualNode(t)) return false; keepLive(f, t); return true; } }); }
         var evs = root.querySelectorAll('*');
         for (var i = 0; i < evs.length; i++) {
           var el = evs[i], at = el.attributes;
