@@ -3,3 +3,4 @@ deployment:
   tasks:
     - export DEPLOYPATH=$HOME/public_html/
     - /bin/cp -R site/. $DEPLOYPATH
+    - /bin/rm -f ${DEPLOYPATH}monthly-plans.html

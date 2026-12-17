@@ -33,14 +33,6 @@
     <xhtml:link rel="alternate" hreflang="en" href="https://adsadviser.com/contact?lang=en"/>
   </url>
   <url>
-    <loc>https://adsadviser.com/monthly-plans</loc>
-    <lastmod>2026-12-15</lastmod>
-    <changefreq>monthly</changefreq>
-    <priority>0.9</priority>
-    <xhtml:link rel="alternate" hreflang="km" href="https://adsadviser.com/monthly-plans?lang=km"/>
-    <xhtml:link rel="alternate" hreflang="en" href="https://adsadviser.com/monthly-plans?lang=en"/>
-  </url>
-  <url>
     <loc>https://adsadviser.com/help-center</loc>
     <lastmod>2026-12-08</lastmod>
     <changefreq>monthly</changefreq>

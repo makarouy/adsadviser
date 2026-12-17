@@ -19,7 +19,7 @@ BLOBS = {'/_blob/ad8a308552fde84e90245dbebd634c7b': '/assets/logo-mark.png',
          '/_blob/e13de374071622b6c7edadb4ab60dc0d': '/assets/logo-full.png',
          '/_blob/c9f98f9a326c00fc1092cf93f2219611': '/assets/grain.png'}
 LINKS = {'Main.dc.html': '/', 'Services.dc.html': '/services', 'About.dc.html': '/about', 'Contact.dc.html': '/contact',
-         'Privacy.dc.html': '/privacy', 'Terms.dc.html': '/terms', 'Refund.dc.html': '/refund', 'HelpCenter.dc.html': '/help-center', 'Plans.dc.html': '/monthly-plans',
+         'Privacy.dc.html': '/privacy', 'Terms.dc.html': '/terms', 'Refund.dc.html': '/refund', 'HelpCenter.dc.html': '/help-center',
          'NotFound.dc.html': '/404'}
 
 # ---- SEO head sections
@@ -31,7 +31,7 @@ for i in range(1, len(parts), 2):
 
 PAGES = [('Main.dc.html', '/', 'index.html'), ('Services.dc.html', '/services', 'services.html'), ('About.dc.html', '/about', 'about.html'),
          ('Contact.dc.html', '/contact', 'contact.html'), ('Privacy.dc.html', '/privacy', 'privacy.html'), ('Terms.dc.html', '/terms', 'terms.html'),
-         ('Refund.dc.html', '/refund', 'refund.html'), ('HelpCenter.dc.html', '/help-center', 'help-center.html'), ('Plans.dc.html', '/monthly-plans', 'monthly-plans.html'), ('NotFound.dc.html', None, '404.html')]
+         ('Refund.dc.html', '/refund', 'refund.html'), ('HelpCenter.dc.html', '/help-center', 'help-center.html'), ('NotFound.dc.html', None, '404.html')]
 
 def fix(s):
     for k, v in BLOBS.items(): s = s.replace(k, v)
@@ -100,6 +100,8 @@ RewriteRule ^ https://%1%{REQUEST_URI} [L,R=301]
 # Remove trailing slash (except root)
 RewriteCond %{REQUEST_URI} !^/$
 RewriteRule ^(.+)/$ /$1 [L,R=301]
+# Removed page -> home
+RewriteRule ^monthly-plans(\.html)?$ / [L,R=301]
 # Clean URLs: /services -> services.html, /help-center/slug -> help-center/slug.html
 RewriteCond %{REQUEST_FILENAME}.html -f
 RewriteRule ^(.+)$ $1.html [L]

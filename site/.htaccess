@@ -15,6 +15,8 @@ RewriteRule ^ https://%1%{REQUEST_URI} [L,R=301]
 # Remove trailing slash (except root)
 RewriteCond %{REQUEST_URI} !^/$
 RewriteRule ^(.+)/$ /$1 [L,R=301]
+# Removed page -> home
+RewriteRule ^monthly-plans(\.html)?$ / [L,R=301]
 # Clean URLs: /services -> services.html, /help-center/slug -> help-center/slug.html
 RewriteCond %{REQUEST_FILENAME}.html -f
 RewriteRule ^(.+)$ $1.html [L]
