@@ -133,4 +133,15 @@ shutil.copy(ROOT + '/build/README-cPanel.txt', SITE + '/README-cPanel.txt')
 # verification files etc. that must sit at the site root
 for f in os.listdir(ROOT + '/static'):
     shutil.copy(ROOT + '/static/' + f, SITE + '/' + f)
+
+# ---- Google Analytics (GA4) on every page
+GA_ID = 'G-T76NX7FMB7'
+GA = ('<script async src="https://www.googletagmanager.com/gtag/js?id=' + GA_ID + '"></script>\n'
+      '<script>window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments);}gtag("js",new Date());gtag("config","' + GA_ID + '");</script>\n')
+for dp, dn, fn in os.walk(SITE):
+    for f in fn:
+        if f.endswith('.html'):
+            fp = os.path.join(dp, f); h = open(fp, encoding='utf-8').read()
+            if 'googletagmanager.com/gtag' not in h and '</head>' in h:
+                open(fp, 'w', encoding='utf-8').write(h.replace('</head>', GA + '</head>', 1))
 print('done')
